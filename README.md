@@ -2,6 +2,8 @@
 
 Sistema web de adopción de mascotas: catálogo de rescatados, solicitudes de adopción, historial médico y seguimiento, con permisos por rol.
 
+**[Ver demo en vivo](https://martin0588.github.io/huellitas-bolivia/)** · entra con `admin` / `123`
+
 ![Pantalla de inicio](docs/inicio.png)
 
 ## Funcionalidades
@@ -51,6 +53,7 @@ Son solo para desarrollo: cambia estas contraseñas antes de exponer el servidor
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Compila la interfaz en `dist/` |
+| `npm run build:demo` | Compila la demo sin servidor |
 | `npm start` | Sirve la versión compilada |
 | `npm run lint` | Comprueba los tipos |
 | `npm test` | Pruebas de la API |
@@ -61,6 +64,7 @@ Son solo para desarrollo: cambia estas contraseñas antes de exponer el servidor
 server.ts          API y servidor web
 server/security.ts Contraseñas, sesiones y límite de intentos
 src/components/    Navegación y pantallas de acceso
+src/demo/          Datos de ejemplo y API simulada de la demo
 src/modules/       Mascotas, adopciones, seguimiento, usuarios y reportes
 database/          Esquema y datos de ejemplo
 tests/             Pruebas de la API

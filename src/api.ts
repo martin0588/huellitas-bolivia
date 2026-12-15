@@ -19,6 +19,10 @@ export function clearToken() {
 /** fetch con JSON y el token de la sesión; avisa si la sesión ya no es válida. */
 export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  if (import.meta.env.VITE_DEMO) {
+    const { demoFetch } = await import('./demo/api');
+    return demoFetch(url, options, token);
+  }
   const headers = new Headers(options.headers);
   if (options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
