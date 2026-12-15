@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 
 import Navbar from './components/Navbar';
@@ -20,6 +20,7 @@ import ForgotPasswordScreen from './components/auth/ForgotPasswordScreen';
 
 import { User } from './types';
 import { hasAccess } from './permissions';
+import { SESSION_EXPIRED, apiFetch, clearToken, hasSession, saveToken } from './api';
 
 export default function App() {
   const [view, setView] = useState<
@@ -30,12 +31,37 @@ export default function App() {
   'forgot-password' |
   'app'
 >('landing');
-const [pendingEmail, setPendingEmail] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [restoring, setRestoring] = useState(hasSession);
 
   const [user, setUser] = useState<User | null>(null);
 
   const [currentTab, setCurrentTab] =
     useState<string>('pets');
+
+  const enterApp = (nextUser: User) => {
+    setUser(nextUser);
+    setView('app');
+    setCurrentTab(nextUser.role === 'Administrador' ? 'dashboard' : 'pets');
+  };
+
+  useEffect(() => {
+    const onExpired = () => {
+      setUser(null);
+      setView('login');
+    };
+    window.addEventListener(SESSION_EXPIRED, onExpired);
+
+    if (hasSession()) {
+      apiFetch('/api/me')
+        .then(async res => {
+          if (res.ok) enterApp(await res.json());
+        })
+        .catch(() => {})
+        .finally(() => setRestoring(false));
+    }
+    return () => window.removeEventListener(SESSION_EXPIRED, onExpired);
+  }, []);
 
   const safeSetCurrentTab = (tab: string) => {
     if (!user) return;
@@ -47,14 +73,12 @@ const [pendingEmail, setPendingEmail] = useState('');
 
   const handleLogin = async (
     username: string,
-    password: string
+    password: string,
+    remember: boolean
   ): Promise<string | null> => {
     try {
-      const res = await fetch('/api/login', {
+      const res = await apiFetch('/api/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify({
           username,
           password,
@@ -64,16 +88,14 @@ const [pendingEmail, setPendingEmail] = useState('');
       const data = await res.json();
 
       if (data.success) {
-        setUser(data.user);
+        saveToken(data.token, remember);
+        enterApp(data.user);
+        return null;
+      }
 
-        setView('app');
-
-        setCurrentTab(
-          data.user.role === 'Administrador'
-            ? 'dashboard'
-            : 'pets'
-        );
-
+      if (data.needsVerification) {
+        setPendingEmail(data.email);
+        setView('verify');
         return null;
       }
 
@@ -87,36 +109,18 @@ const [pendingEmail, setPendingEmail] = useState('');
     formData: any
   ): Promise<string | null> => {
     try {
-      const res = await fetch('/api/register', {
+      const res = await apiFetch('/api/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify(formData),
       });
 
       const data = await res.json();
 
-      if (data.success && data.needsVerification) {
-  setPendingEmail(data.email);
-  setView('verify');
-  return null;
-}
-
-if (view === 'forgot-password') {
-  return (
-    <ForgotPasswordScreen
-      onBack={() => setView('login')}
-    />
-  );
-}
-
-if (data.success) {
-  setUser(data.user);
-  setView('app');
-  setCurrentTab('pets');
-  return null;
-}
+      if (data.success) {
+        setPendingEmail(data.email);
+        setView('verify');
+        return null;
+      }
 
       return data.message || 'Error al registrar';
     } catch {
@@ -125,9 +129,12 @@ if (data.success) {
   };
 
   const handleLogout = () => {
+    clearToken();
     setUser(null);
     setView('landing');
   };
+
+  if (restoring) return null;
 
   if (view === 'landing') {
     return (
@@ -156,23 +163,20 @@ if (data.success) {
       />
     );
   }
-  if (view === 'verify') {
-  return (
-    <VerifyEmailScreen
-      email={pendingEmail}
-      onVerified={() => setView('login')}
-      onBack={() => setView('register')}
-    />
-  );
-}
 
-if (view === 'forgot-password') {
-  return (
-    <ForgotPasswordScreen
-      onBack={() => setView('login')}
-    />
-  );
-}
+  if (view === 'verify') {
+    return (
+      <VerifyEmailScreen
+        email={pendingEmail}
+        onVerified={() => setView('login')}
+        onBack={() => setView('register')}
+      />
+    );
+  }
+
+  if (view === 'forgot-password') {
+    return <ForgotPasswordScreen onBack={() => setView('login')} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#fdfbf7] text-stone-800 font-sans flex flex-col">

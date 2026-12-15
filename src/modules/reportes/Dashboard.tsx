@@ -2,14 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, ClipboardList, Heart, HeartHandshake, PawPrint, Sparkles, Star, Users } from 'lucide-react';
 import { Pet, User } from '../../types';
 import PetCard from '../mascotas/PetCard';
+import { apiFetch } from '../../api';
 
 export default function Dashboard({ setCurrentTab, user }: { setCurrentTab: (tab: string) => void, user: User }) {
   const [stats, setStats] = useState({ totalPets: 0, adoptedPets: 0, pendingAdoptions: 0, totalUsers: 0 });
   const [featuredPets, setFeaturedPets] = useState<Pet[]>([]);
 
   useEffect(() => {
-    fetch('/api/stats').then(r => r.json()).then(setStats);
-    fetch('/api/pets').then(r => r.json()).then(data => setFeaturedPets(data.filter((p: Pet) => p.status === 'Disponible').slice(0, 3)));
+    apiFetch('/api/stats').then(r => r.json()).then(setStats);
+    apiFetch('/api/pets').then(r => r.json()).then(data => setFeaturedPets(data.filter((p: Pet) => p.status === 'Disponible').slice(0, 3)));
   }, []);
 
   return (

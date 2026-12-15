@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, User as UserIcon } from 'lucide-react';
 import { User } from '../../../types';
+import { apiFetch } from '../../../api';
 
 export default function UserProfile({ user, setUser }: { user: User, setUser: (u: User) => void }) {
   const [formData, setFormData] = useState({ full_name: user.full_name || '', email: user.email || '', profile_pic: user.profile_pic || '' });
@@ -11,7 +12,7 @@ export default function UserProfile({ user, setUser }: { user: User, setUser: (u
     e.preventDefault();
     setLoading(true);
     setSuccess(false);
-    const res = await fetch(`/api/users/${user.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) });
+    const res = await apiFetch(`/api/users/${user.id}`, { method: 'PUT', body: JSON.stringify(formData) });
     const data = await res.json();
     if (data.success) {
       setUser(data.user);

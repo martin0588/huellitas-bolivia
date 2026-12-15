@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Notification } from '../../types';
+import { apiFetch } from '../../api';
 
 export default function NotificationsAdmin() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -8,7 +9,7 @@ export default function NotificationsAdmin() {
   const [message, setMessage] = useState('');
 
   const fetchNotifs = async () => {
-    const res = await fetch('/api/notifications');
+    const res = await apiFetch('/api/notifications');
     setNotifications(await res.json());
   };
 
@@ -16,14 +17,14 @@ export default function NotificationsAdmin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, message }) });
+    await apiFetch('/api/notifications', { method: 'POST', body: JSON.stringify({ title, message }) });
     setTitle('');
     setMessage('');
     fetchNotifs();
   };
 
   const handleDelete = async (id: number) => {
-    await fetch(`/api/notifications/${id}`, { method: 'DELETE' });
+    await apiFetch(`/api/notifications/${id}`, { method: 'DELETE' });
     fetchNotifs();
   };
 

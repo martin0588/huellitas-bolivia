@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Cat, Dog, Filter, PawPrint, Plus, Search, X } from 'lucide-react';
 import { Pet, User } from '../../types';
 import PetCard from './PetCard';
+import { apiFetch } from '../../api';
 
 export default function PetCatalog({ user }: { user: User }) {
   const [pets, setPets] = useState<Pet[]>([]);
@@ -16,7 +17,7 @@ export default function PetCatalog({ user }: { user: User }) {
 
   const fetchPets = async () => {
     setLoading(true);
-    const res = await fetch('/api/pets');
+    const res = await apiFetch('/api/pets');
     const data = await res.json();
     setPets(data);
     setFilteredPets(data);
@@ -39,7 +40,7 @@ export default function PetCatalog({ user }: { user: User }) {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch('/api/pets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) });
+    await apiFetch('/api/pets', { method: 'POST', body: JSON.stringify(formData) });
     setShowForm(false);
     setFormData({ name: '', species: 'Perro', breed: '', age: '', image_url: '' });
     fetchPets();
@@ -48,7 +49,7 @@ export default function PetCatalog({ user }: { user: User }) {
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPet) return;
-    await fetch(`/api/pets/${editingPet.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editingPet) });
+    await apiFetch(`/api/pets/${editingPet.id}`, { method: 'PUT', body: JSON.stringify(editingPet) });
     setEditingPet(null);
     fetchPets();
   };

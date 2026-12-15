@@ -10,21 +10,13 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Role, User } from '../../../types';
+import { apiFetch } from '../../../api';
 
 const EMPTY_USER = {
   full_name: '',
   email: '',
   role: 'Voluntario' as Role,
 };
-
-// Helper: obtiene el token JWT guardado (ajusta la clave según tu app)
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
 
 // Helper: intenta parsear JSON, devuelve null si falla
 async function parseJSON(res: Response): Promise<any> {
@@ -59,7 +51,7 @@ export default function UserManagement({ user }: { user: User }) {
 
   // ── Carga inicial ──────────────────────────────────────────────────────────
   useEffect(() => {
-    fetch('/api/users', { headers: getAuthHeaders() })
+    apiFetch('/api/users')
       .then(async res => {
         if (!res.ok) {
           console.error('Error al cargar usuarios:', res.status);
@@ -82,9 +74,8 @@ export default function UserManagement({ user }: { user: User }) {
     if (userToDelete === null) return;
 
     try {
-      const res = await fetch(`/api/users/${userToDelete}`, {
+      const res = await apiFetch(`/api/users/${userToDelete}`, {
         method: 'DELETE',
-        headers: getAuthHeaders(),
       });
 
       if (!res.ok) {
@@ -105,25 +96,26 @@ export default function UserManagement({ user }: { user: User }) {
   const handleRoleChange = async (id: number, role: string) => {
     if (!canChangeRole) return;
 
-    // Optimistic update
-    setUsers(prev => prev.map(u => (u.id === id ? { ...u, role: role as Role } : u)));
+    const previousRole = users.find(u => u.id === id)?.role;
+    if (!previousRole) return;
+    const applyRole = (next: Role) =>
+      setUsers(prev => prev.map(u => (u.id === id ? { ...u, role: next } : u)));
+
+    applyRole(role as Role);
 
     try {
-      const res = await fetch(`/api/users/${id}/role`, {
+      const res = await apiFetch(`/api/users/${id}/role`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify({ role }),
       });
 
       if (!res.ok) {
         const data = await parseJSON(res);
         alert(data?.message || `Error al cambiar rol (${res.status}).`);
-        // Revertir
-        setUsers(prev =>
-          prev.map(u => (u.id === id ? { ...u, role: u.role } : u))
-        );
+        applyRole(previousRole);
       }
     } catch {
+      applyRole(previousRole);
       alert('Error de conexión al cambiar rol.');
     }
   };
@@ -136,9 +128,8 @@ export default function UserManagement({ user }: { user: User }) {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(`/api/users/${id}/reset-password`, {
+      const res = await apiFetch(`/api/users/${id}/reset-password`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
       });
 
       const data = await parseJSON(res);
@@ -179,9 +170,8 @@ export default function UserManagement({ user }: { user: User }) {
     setUsers(prev => prev.map(u => (u.id === id ? { ...u, active: newActive } : u)));
 
     try {
-      const res = await fetch(`/api/users/${id}/status`, {
+      const res = await apiFetch(`/api/users/${id}/status`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify({ active: newActive }),
       });
 
@@ -204,9 +194,8 @@ export default function UserManagement({ user }: { user: User }) {
     if (!editingUser || !canEdit) return;
 
     try {
-      const res = await fetch(`/api/users/${editingUser.id}`, {
+      const res = await apiFetch(`/api/users/${editingUser.id}`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify(editingUser),
       });
 
@@ -229,61 +218,26 @@ export default function UserManagement({ user }: { user: User }) {
     if (!canRegister) return;
 
     try {
-      const res = await fetch('/api/users', {
+      const res = await apiFetch('/api/users', {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify(newUser),
       });
 
       const data = await parseJSON(res);
 
-      if (res.ok && data) {
-        // Usar el usuario devuelto por el servidor (con id real)
-        const created: User = {
-          id: data.id ?? Date.now(),
-          username:
-            data.username ??
-            newUser.full_name.toLowerCase().replace(/\s+/g, '_'),
-          full_name: data.full_name ?? newUser.full_name,
-          email: data.email ?? newUser.email,
-          role: data.role ?? newUser.role,
-          profile_pic: data.profile_pic ?? '',
-          active: data.active !== false,
-        };
-        setUsers(prev => [...prev, created]);
-      } else {
-        // Fallback local si el endpoint no existe aún
-        const fallback: User = {
-          id: Date.now(),
-          username: newUser.full_name.toLowerCase().replace(/\s+/g, '_'),
-          full_name: newUser.full_name,
-          email: newUser.email,
-          role: newUser.role,
-          profile_pic: '',
-          active: true,
-        };
-        setUsers(prev => [...prev, fallback]);
-        if (!res.ok) {
-          console.warn('POST /api/users falló, usando fallback local.');
-        }
+      if (!res.ok || !data) {
+        alert(data?.message || `Error al agregar usuario (${res.status}).`);
+        return;
       }
-    } catch {
-      // Si no hay backend, inserta localmente igual
-      const fallback: User = {
-        id: Date.now(),
-        username: newUser.full_name.toLowerCase().replace(/\s+/g, '_'),
-        full_name: newUser.full_name,
-        email: newUser.email,
-        role: newUser.role,
-        profile_pic: '',
-        active: true,
-      };
-      setUsers(prev => [...prev, fallback]);
-      console.warn('Error de red al agregar usuario, insertado localmente.');
-    }
 
-    setNewUser(EMPTY_USER);
-    setAddingUser(false);
+      const { temporaryPassword, ...created } = data;
+      setUsers(prev => [...prev, created as User]);
+      setNewUser(EMPTY_USER);
+      setAddingUser(false);
+      alert(`Usuario creado: ${created.username}\nContraseña temporal: ${temporaryPassword}`);
+    } catch {
+      alert('Error de conexión al agregar usuario.');
+    }
   };
 
   // ── Filtro ─────────────────────────────────────────────────────────────────

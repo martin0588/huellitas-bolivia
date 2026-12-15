@@ -12,6 +12,7 @@ import {
 import { Adoption, AdoptionFollowUp, User } from '../../types';
 import SelectedUserModal from '../comun/adoptantes/SelectedUserModal';
 import FollowUpModal from '../seguimiento/FollowUpModal';
+import { apiFetch } from '../../api';
 
 export default function AdoptionRequests({ user }: { user: User }) {
   const [adoptions, setAdoptions] = useState<Adoption[]>([]);
@@ -31,8 +32,11 @@ export default function AdoptionRequests({ user }: { user: User }) {
   const canManageAdoptions = isAdmin || isVolunteer;
 
   const fetchAdoptions = async () => {
-    const res = await fetch('/api/adoptions');
-    setAdoptions(await res.json());
+    const res = await apiFetch('/api/adoptions');
+    if (!res.ok) return;
+    const data: Adoption[] = await res.json();
+    setAdoptions(data);
+    setInactiveAdopters([...new Set(data.filter(a => !a.user_active).map(a => a.user_id))]);
   };
 
   useEffect(() => {
@@ -44,28 +48,31 @@ export default function AdoptionRequests({ user }: { user: User }) {
     setTimeout(() => setNotification(''), 3000);
   };
 
-  const handleStatus = async (id: number, status: string, pet_id: number) => {
+  const handleStatus = async (id: number, status: string) => {
     if (!isAdmin) return;
 
-    await fetch(`/api/adoptions/${id}/status`, {
+    const res = await apiFetch(`/api/adoptions/${id}/status`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, pet_id }),
+      body: JSON.stringify({ status }),
     });
 
+    if (!res.ok) {
+      notify('No se pudo actualizar la solicitud.');
+      return;
+    }
     await fetchAdoptions();
-    notify(`Solicitud ${status.toLowerCase()} y adoptante notificado.`);
+    notify(`Solicitud marcada como ${status.toLowerCase()}.`);
   };
 
   const openFollowUps = async (adoption: Adoption) => {
     setSelectedAdoption(adoption);
 
-    const res = await fetch(`/api/adoptions/${adoption.id}/followups`);
+    const res = await apiFetch(`/api/adoptions/${adoption.id}/followups`);
     setFollowUps(await res.json());
   };
 
   const openUserProfile = async (userId: number) => {
-    const res = await fetch(`/api/users/${userId}`);
+    const res = await apiFetch(`/api/users/${userId}`);
 
     if (res.ok) {
       setSelectedUser(await res.json());
@@ -77,9 +84,8 @@ export default function AdoptionRequests({ user }: { user: User }) {
 
     if (!selectedAdoption) return;
 
-    await fetch(`/api/adoptions/${selectedAdoption.id}/followups`, {
+    await apiFetch(`/api/adoptions/${selectedAdoption.id}/followups`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         notes: newFollowUpNotes,
         status: newFollowUpStatus,
@@ -89,14 +95,23 @@ export default function AdoptionRequests({ user }: { user: User }) {
     setNewFollowUpNotes('');
     setNewFollowUpStatus('Excelente');
 
-    const res = await fetch(`/api/adoptions/${selectedAdoption.id}/followups`);
+    const res = await apiFetch(`/api/adoptions/${selectedAdoption.id}/followups`);
     setFollowUps(await res.json());
 
     notify('Seguimiento registrado correctamente.');
   };
 
-  const toggleAdopterStatus = (userId: number) => {
+  const toggleAdopterStatus = async (userId: number) => {
     if (!isAdmin) return;
+
+    const res = await apiFetch(`/api/users/${userId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ active: inactiveAdopters.includes(userId) }),
+    });
+    if (!res.ok) {
+      notify('No se pudo actualizar el estado del adoptante.');
+      return;
+    }
 
     setInactiveAdopters(prev =>
       prev.includes(userId)
@@ -247,7 +262,7 @@ export default function AdoptionRequests({ user }: { user: User }) {
                     {a.status === 'Pendiente' && isAdmin && (
                       <>
                         <button
-                          onClick={() => handleStatus(a.id, 'Aprobado', a.pet_id)}
+                          onClick={() => handleStatus(a.id, 'Aprobado')}
                           className="bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-emerald-600 inline-flex items-center gap-1"
                         >
                           <CheckCircle2 size={14} />
@@ -255,7 +270,7 @@ export default function AdoptionRequests({ user }: { user: User }) {
                         </button>
 
                         <button
-                          onClick={() => handleStatus(a.id, 'Rechazado', a.pet_id)}
+                          onClick={() => handleStatus(a.id, 'Rechazado')}
                           className="bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-rose-600 inline-flex items-center gap-1"
                         >
                           <XCircle size={14} />
