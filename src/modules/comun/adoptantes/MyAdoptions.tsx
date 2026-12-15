@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Adoption, User } from '../../../types';
+import { apiFetch } from '../../../api';
 
 export default function MyAdoptions({ user }: { user: User }) {
   const [adoptions, setAdoptions] = useState<Adoption[]>([]);
   useEffect(() => {
-    fetch('/api/adoptions').then(r => r.json()).then(data => setAdoptions(data.filter((a: any) => a.user_id === user.id)));
+    apiFetch('/api/adoptions').then(r => r.json()).then(data => setAdoptions(data.filter((a: any) => a.user_id === user.id)));
   }, [user.id]);
 
   return (

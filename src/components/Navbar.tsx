@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell, ClipboardList, FileText, Gift, Heart, LayoutDashboard, LogOut, PawPrint, Stethoscope, Users, User as UserIcon, X } from 'lucide-react';
 import Logo from './Logo';
 import { Notification, User } from '../types';
+import { apiFetch } from '../api';
 
 export default function Navbar({ user, currentTab, setCurrentTab, onLogout }: { user: User, currentTab: string, setCurrentTab: (t: string) => void, onLogout: () => void }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -10,7 +11,7 @@ export default function Navbar({ user, currentTab, setCurrentTab, onLogout }: { 
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   useEffect(() => {
-    fetch('/api/notifications').then(r => r.json()).then(setNotifications);
+    apiFetch('/api/notifications').then(r => r.json()).then(setNotifications);
   }, []);
 
   const getTabs = () => {

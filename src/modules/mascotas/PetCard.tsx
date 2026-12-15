@@ -2,8 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Check, Edit3, Gift, Heart, Info, PawPrint, Stethoscope, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MedicalRecord, Pet, User } from '../../types';
+import { apiFetch } from '../../api';
 
-export default function PetCard({ pet, user, onUpdate, onEdit }: { pet: Pet, user: User, onUpdate: () => void | Promise<void>, onEdit?: () => void }) {
+interface PetCardProps {
+  pet: Pet;
+  user: User;
+  onUpdate: () => void | Promise<void>;
+  onEdit?: () => void;
+}
+
+export default function PetCard({ pet, user, onUpdate, onEdit }: PetCardProps) {
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [notes, setNotes] = useState(pet.vet_notes);
   const [showModal, setShowModal] = useState(false);
@@ -14,33 +22,39 @@ export default function PetCard({ pet, user, onUpdate, onEdit }: { pet: Pet, use
 
   useEffect(() => {
     if (showModal && (user.role === 'Veterinario' || user.role === 'Administrador' || user.role === 'Adoptante')) {
-      fetch(`/api/pets/${pet.id}/medical`).then(r => r.json()).then(setMedicalRecords);
+      apiFetch(`/api/pets/${pet.id}/medical`).then(r => r.json()).then(setMedicalRecords);
     }
   }, [showModal, pet.id, user.role]);
 
   const updateStatus = async (status: string) => {
-    await fetch(`/api/pets/${pet.id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+    await apiFetch(`/api/pets/${pet.id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
     onUpdate();
   };
 
   const saveNotes = async () => {
-    await fetch(`/api/pets/${pet.id}/notes`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vet_notes: notes }) });
+    await apiFetch(`/api/pets/${pet.id}/notes`, { method: 'PUT', body: JSON.stringify({ vet_notes: notes }) });
     setIsEditingNotes(false);
     onUpdate();
   };
 
   const handleAdopt = async () => {
-    await fetch('/api/adoptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pet_id: pet.id, user_id: user.id }) });
+    const res = await apiFetch('/api/adoptions', { method: 'POST', body: JSON.stringify({ pet_id: pet.id }) });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      alert(data?.message || 'No se pudo enviar la solicitud.');
+      onUpdate();
+      return;
+    }
     setAdoptionRequested(true);
     setTimeout(() => { setAdoptionRequested(false); onUpdate(); }, 2000);
   };
 
   const addMedicalRecord = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch(`/api/pets/${pet.id}/medical`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vet_id: user.id, description: newRecordDesc, treatment: newRecordTreat }) });
+    await apiFetch(`/api/pets/${pet.id}/medical`, { method: 'POST', body: JSON.stringify({ description: newRecordDesc, treatment: newRecordTreat }) });
     setNewRecordDesc('');
     setNewRecordTreat('');
-    fetch(`/api/pets/${pet.id}/medical`).then(r => r.json()).then(setMedicalRecords);
+    apiFetch(`/api/pets/${pet.id}/medical`).then(r => r.json()).then(setMedicalRecords);
   };
 
   const statusColors: Record<string, string> = {

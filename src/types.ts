@@ -33,6 +33,7 @@ export interface Adoption {
   request_date: string;
   pet_name?: string;
   user_name?: string;
+  user_active?: boolean | number;
 }
 
 export interface Notification {

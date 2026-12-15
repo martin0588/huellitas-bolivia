@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Users } from 'lucide-react';
+import { apiFetch } from '../../api';
 
 export default function SystemReports() {
   const [stats, setStats] = useState<any>(null);
-  useEffect(() => { fetch('/api/stats').then(r => r.json()).then(setStats); }, []);
+  useEffect(() => { apiFetch('/api/stats').then(r => r.json()).then(setStats); }, []);
 
   if (!stats) return <div className="p-8 text-center text-stone-500">Cargando reportes...</div>;
 

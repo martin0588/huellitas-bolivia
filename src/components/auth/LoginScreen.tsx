@@ -8,7 +8,7 @@ export default function LoginScreen({
   onBack,
   onForgotPassword,
 }: {
-  onLogin: (u: string, p: string) => Promise<string | null>;
+  onLogin: (u: string, p: string, remember: boolean) => Promise<string | null>;
   onBack: () => void;
   onForgotPassword: () => void;
 }) {
@@ -35,7 +35,7 @@ export default function LoginScreen({
 
     setLoading(true);
 
-    const err = await onLogin(username.trim(), password);
+    const err = await onLogin(username.trim(), password, remember);
 
     if (err) setError(err);
 
@@ -128,12 +128,12 @@ export default function LoginScreen({
           <div className="flex items-center justify-between text-sm">
             <label className="flex items-center gap-2 text-stone-600 font-semibold cursor-pointer">
               <input
-               
+                type="checkbox"
                 checked={remember}
                 onChange={(e) => setRemember(e.target.checked)}
                 className="accent-amber-500"
               />
-              
+              Recordarme
             </label>
 
             <button

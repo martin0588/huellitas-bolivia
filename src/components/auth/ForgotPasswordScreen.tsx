@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { ArrowRight, Mail } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, KeyRound, Lock, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import Logo from '../Logo';
+import { apiFetch } from '../../api';
 
 export default function ForgotPasswordScreen({
   onBack,
@@ -10,27 +11,25 @@ export default function ForgotPasswordScreen({
 }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     try {
-      const res = await fetch('/api/forgot-password', {
+      const res = await apiFetch(step === 'email' ? '/api/forgot-password' : '/api/reset-password', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(step === 'email' ? { email } : { email, code: code.trim(), password }),
       });
 
       const data = await res.json();
 
-      setMessage(
-        data.message ||
-          'Si el correo existe, se enviaron instrucciones.'
-      );
+      setMessage(data.message || 'No se pudo completar la solicitud.');
+      if (res.ok) setStep(step === 'email' ? 'code' : 'done');
     } catch {
-      setMessage('Solicitud registrada. Si el correo existe, se enviaron instrucciones.');
+      setMessage('Error de conexión. Inténtalo de nuevo.');
     }
   };
 
@@ -57,7 +56,7 @@ export default function ForgotPasswordScreen({
           </h1>
 
           <p className="text-stone-500 font-medium text-sm">
-            Ingresa tu correo electrónico
+            {step === 'email' ? 'Ingresa tu correo electrónico' : 'Ingresa el código recibido y tu nueva contraseña'}
           </p>
         </div>
 
@@ -71,6 +70,7 @@ export default function ForgotPasswordScreen({
             <input
               type="email"
               required
+              disabled={step !== 'email'}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
@@ -78,12 +78,45 @@ export default function ForgotPasswordScreen({
             />
           </div>
 
-          <button
-            type="submit"
-            className="w-full bg-amber-500 text-white py-4 rounded-2xl font-bold text-lg hover:bg-amber-600 transition-colors"
-          >
-            Enviar enlace
-          </button>
+          {step === 'code' && (
+            <>
+              <div className="relative">
+                <KeyRound size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="Código de 6 dígitos"
+                  className="w-full bg-stone-50 border border-stone-200 rounded-2xl pl-12 pr-5 py-4 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                />
+              </div>
+              <div className="relative">
+                <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Nueva contraseña (mínimo 8 caracteres)"
+                  className="w-full bg-stone-50 border border-stone-200 rounded-2xl pl-12 pr-5 py-4 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                />
+              </div>
+            </>
+          )}
+
+          {step !== 'done' && (
+            <button
+              type="submit"
+              className="w-full bg-amber-500 text-white py-4 rounded-2xl font-bold text-lg hover:bg-amber-600 transition-colors"
+            >
+              {step === 'email' ? 'Enviar código' : 'Cambiar contraseña'}
+            </button>
+          )}
 
           {message && (
             <div className="text-center text-sm text-stone-600 font-semibold">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../../api';
 
 export default function VerifyEmailScreen({
   email,
@@ -19,9 +20,8 @@ export default function VerifyEmailScreen({
     setLoading(true);
 
     try {
-      const res = await fetch('/api/verify-email', {
+      const res = await apiFetch('/api/verify-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code }),
       });
 
